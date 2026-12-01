@@ -26,28 +26,31 @@ MODEL_DIR = Path(__file__).parent / "model"
 st.set_page_config(page_title="ESC-50 Audio Classifier", page_icon="🔊", layout="wide")
 
 
-# ---------- Arsitektur CNN (identik dengan notebook) ----------
-class SmallAudioCNN(nn.Module):
+# ---------- Arsitektur CNN (harus identik dengan export_model_cell.py) ----------
+def conv_block(c_in, c_out):
+    return nn.Sequential(
+        nn.Conv2d(c_in, c_out, 3, padding=1, bias=False),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(inplace=True),
+        nn.Conv2d(c_out, c_out, 3, padding=1, bias=False),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(inplace=True),
+        nn.MaxPool2d(2),
+    )
+
+
+class AudioCNN(nn.Module):
     def __init__(self, num_classes=50):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Conv2d(1, 16, kernel_size=3, padding=1),
-            nn.BatchNorm2d(16),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(16, 32, kernel_size=3, padding=1),
-            nn.BatchNorm2d(32),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.BatchNorm2d(64),
-            nn.ReLU(),
+            conv_block(1, 32),
+            conv_block(32, 64),
+            conv_block(64, 128),
+            conv_block(128, 256),
             nn.AdaptiveAvgPool2d((1, 1)),
             nn.Flatten(),
-            nn.Dropout(0.3),
-            nn.Linear(64, num_classes),
+            nn.Dropout(0.4),
+            nn.Linear(256, num_classes),
         )
 
     def forward(self, x):
@@ -60,7 +63,7 @@ def load_artifacts():
     with open(MODEL_DIR / "meta.json", encoding="utf-8") as f:
         meta = json.load(f)
 
-    cnn = SmallAudioCNN(num_classes=50)
+    cnn = AudioCNN(num_classes=50)
     cnn.load_state_dict(torch.load(MODEL_DIR / "cnn.pt", map_location="cpu"))
     cnn.eval()
 
